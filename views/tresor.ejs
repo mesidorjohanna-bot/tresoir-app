@@ -1,0 +1,221 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>À la recherche du trésor</title>
+  <style>
+    #zone-jeu {
+      position: relative;
+      width: 800px;
+      height: 800px;
+      margin: 0 auto;
+    }
+    #coffre {
+      position: absolute;
+      display: none;
+      width: 50px;
+      height: 50px;
+    }
+    #infos-jeu {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    /* Style des boutons */
+    #jouer, #rejouer, #reset {
+      background-color: green;
+      color: white;
+      font-size: 20px;
+      font-weight: bold;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 8px;
+      transition: transform 0.2s ease, background-color 0.3s ease;
+      animation: pulseGlowMulti 4s infinite;
+    }
+
+    @keyframes pulseGlowMulti {
+      0%   { box-shadow: 0 0 10px 2px lime; }
+      25%  { box-shadow: 0 0 15px 3px yellow; }
+      50%  { box-shadow: 0 0 20px 4px cyan; }
+      75%  { box-shadow: 0 0 15px 3px red; }
+      100% { box-shadow: 0 0 10px 2px violet; }
+    }
+
+    #jouer:hover, #rejouer:hover, #reset:hover {
+      background-color: darkgreen;
+      transform: scale(1.1);
+    }
+
+    #jouer:active, #rejouer:active, #reset:active {
+      transform: scale(0.95);
+      box-shadow: 0 0 10px 2px white;
+    }
+  </style>
+</head>
+<body>
+  <h1 style="font-size:20px; font-weight:bold; color:green;">
+    Bienvenue à la recherche du Trésor enfoui !
+  </h1>
+  
+  <div id="zone-jeu">
+    <img id="carte" src="/images/download.png" width="800" height="800">
+    <img id="coffre" src="/images/coffre.png">
+  </div>
+
+  <!-- Sons -->
+  <audio id="son-clic" src="/sounds/clic.mp3"></audio>
+  <audio id="son-victoire-coffre" src="/sounds/coffre.mp3"></audio>
+  <audio id="son-victoire-applaud" src="/sounds/aplaud.wav"></audio>
+  <audio id="son-defaite" src="/sounds/defaite.wav"></audio>
+  <audio id="musique-fond" src="/sounds/backgr.mp3" loop></audio>
+   <audio id="musique-fond2" src="/sounds/background.mp3" loop></audio>
+
+  <div id="infos-jeu">
+    <p id="dernier-niveau"></p>
+    <p id="niveau">Niveau : 1</p>
+    <p id="distance"></p>
+    <p id="compteur">Nombre de clics : 0</p>
+    <p id="victoire" style="font-size:20px; font-weight:bold; color:green;"></p>
+    <button id="jouer">Jouer</button>
+    <button id="rejouer">Rejouer</button>
+    <button id="reset">Reset complet</button>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  
+  <script>
+    var largeur = 800;
+    var hauteur = 800;
+    var clicks = 0;
+    var cible;
+
+    // Charger le niveau sauvegardé
+    var niveau = localStorage.getItem("niveau") ? parseInt(localStorage.getItem("niveau")) : 1;
+    var maxClicks = 100;
+
+    var creerNombreAleatoire = function(dimension) {
+      return Math.floor(Math.random() * dimension);
+    };
+
+    var calculerDistance = function(evenement, cible) {
+      var diffx = evenement.offsetX - cible.x;
+      var diffy = evenement.offsetY - cible.y;
+      return Math.sqrt((diffx * diffx) + (diffy * diffy));
+    };
+
+    var creerIndiceDistance = function(distance) {
+      if (distance < 30) return "Tu trouvés !";
+      else if (distance < 60) return "Tu chauffes un peu";
+      else if (distance < 100) return "Tu chauffes";
+      else if (distance < 160) return "Tu refroidis";
+      else if (distance < 320) return "Tu refroidis vraiment";
+      else return "Tu gèles";
+    };
+
+    var nouvellePartie = function() {
+      clicks = 0;
+      cible = {
+        x: creerNombreAleatoire(largeur),
+        y: creerNombreAleatoire(hauteur)
+      };
+      $("#compteur").text("Nombre de clics : 0");
+      $("#distance").text("");
+      $("#victoire").text("");
+      $("#coffre").hide();
+      $("#niveau").text("Niveau : " + niveau);
+      $("#dernier-niveau").text("Dernier niveau atteint : " + niveau);
+    };
+
+    var stopAllSounds = function() {
+      let sounds = [
+        document.getElementById("son-victoire-coffre"),
+        document.getElementById("son-victoire-applaud"),
+        document.getElementById("son-defaite")
+      ];
+      sounds.forEach(s => {
+        s.pause();
+        s.currentTime = 0;
+      });
+    };
+
+    var sauvegarderNiveau = function() {
+      localStorage.setItem("niveau", niveau);
+    };
+
+    nouvellePartie();
+
+    let musiqueFond = document.getElementById("musique-fond");
+    let musiqueFond2 = document.getElementById("musique-fond2");
+    musiqueFond.volume = 0.3;
+    musiqueFond2.volume = 0.3;
+    $("#carte").one("click", function() {
+      musiqueFond.play();
+      musiqueFond2.play();
+    });
+
+    $("#carte").click(function(evenement) {
+      let sonClic = document.getElementById("son-clic");
+      sonClic.currentTime = 0;
+      sonClic.play();
+
+      clicks++;
+      var distance = calculerDistance(evenement, cible);
+      var indiceDistance = creerIndiceDistance(distance);
+      $("#distance").text(indiceDistance);
+      $("#compteur").text("Nombre de clics : " + clicks);
+
+      if (distance < 30) {
+        $("#victoire").text("🎉 Bravo ! Tu as trouvé le trésor au niveau " + niveau + " en " + clicks + " clics !");
+        $("#coffre").css({
+          left: (cible.x - 25) + "px",
+          top: (cible.y - 25) + "px"
+        }).show();
+
+        let sonVictoireCoffre = document.getElementById("son-victoire-coffre");
+        let sonVictoireApplaud = document.getElementById("son-victoire-applaud");
+        sonVictoireCoffre.currentTime = 0;
+        sonVictoireApplaud.currentTime = 0;
+        sonVictoireCoffre.play();
+        sonVictoireApplaud.play();
+
+        niveau++;
+        maxClicks = Math.max(20, maxClicks - 10);
+
+        // Sauvegarde du niveau
+        sauvegarderNiveau();
+      }
+
+      if (clicks >= maxClicks && distance >= 30) {
+        $("#victoire").text("😒 Game Over ! Tu n’as pas trouvé le trésor au niveau " + niveau + ".");
+        let sonDefaite = document.getElementById("son-defaite");
+        sonDefaite.currentTime = 0;
+        sonDefaite.play();
+      }
+    });
+
+    $("#jouer").click(function() {
+      stopAllSounds();
+      nouvellePartie();
+    });
+
+    $("#rejouer").click(function() {
+      stopAllSounds();
+      $("#victoire").text("🔄 Tu retentes ta chance au niveau " + niveau + " !");
+      nouvellePartie();
+    });
+
+    $("#reset").click(function() {
+      stopAllSounds();
+      localStorage.removeItem("niveau");
+      niveau = 1;
+      maxClicks = 100;
+      $("#victoire").text("🔄 Progression réinitialisée. Retour au niveau 1 !");
+      nouvellePartie();
+    });
+  </script>
+</body>
+</html>
